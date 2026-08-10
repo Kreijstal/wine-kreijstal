@@ -3525,8 +3525,6 @@ static NTSTATUS nt_to_unix_file_name( OBJECT_ATTRIBUTES *attr, UNICODE_STRING *n
     name     = attr->ObjectName->Buffer;
     name_len = attr->ObjectName->Length / sizeof(WCHAR);
 
-    if (name_len && name[0] == '\\') return STATUS_INVALID_PARAMETER;
-
     unix_len = name_len * 3 + MAX_DIR_ENTRY_LEN + 3;
     if (!(unix_name = malloc( unix_len ))) return STATUS_NO_MEMORY;
     unix_name[0] = '.';
@@ -3537,6 +3535,12 @@ static NTSTATUS nt_to_unix_file_name( OBJECT_ATTRIBUTES *attr, UNICODE_STRING *n
         {
             if (needs_close) close( root_fd );
             status = STATUS_BAD_DEVICE_TYPE;
+        }
+        else if (name_len && name[0] == '\\')
+        {
+            /* a name relative to a directory must not start with a backslash */
+            if (needs_close) close( root_fd );
+            status = STATUS_INVALID_PARAMETER;
         }
         else
         {
@@ -4876,6 +4880,20 @@ static NTSTATUS server_set_file_info( HANDLE handle, IO_STATUS_BLOCK *io,
                                       void *ptr, ULONG len, FILE_INFORMATION_CLASS class );
 
 
+/* get the names of a rename or link target; unlike an open, the name can't be
+ * handed to a non-directory root object, so it must not start with a backslash */
+static NTSTATUS get_target_nt_and_unix_names( OBJECT_ATTRIBUTES *attr, UNICODE_STRING *nt_name,
+                                              char **unix_name )
+{
+    const UNICODE_STRING *name = attr->ObjectName;
+    NTSTATUS status = get_nt_and_unix_names( attr, nt_name, unix_name, FILE_OPEN_IF, TRUE );
+
+    if (status == STATUS_BAD_DEVICE_TYPE && attr->RootDirectory && name->Length && name->Buffer[0] == '\\')
+        status = STATUS_INVALID_PARAMETER;
+    return status;
+}
+
+
 /******************************************************************************
  *              NtSetInformationFile   (NTDLL.@)
  */
@@ -5048,7 +5066,7 @@ NTSTATUS WINAPI NtSetInformationFile( HANDLE handle, IO_STATUS_BLOCK *io,
             name_str.Length = info->FileNameLength;
             name_str.MaximumLength = info->FileNameLength + sizeof(WCHAR);
             InitializeObjectAttributes( &attr, &name_str, OBJ_CASE_INSENSITIVE, info->RootDirectory, NULL );
-            status = get_nt_and_unix_names( &attr, &nt_name, &unix_name, FILE_OPEN_IF, TRUE );
+            status = get_target_nt_and_unix_names( &attr, &nt_name, &unix_name );
             if (status == STATUS_SUCCESS || status == STATUS_NO_SUCH_FILE)
             {
                 SERVER_START_REQ( set_fd_name_info )
@@ -5093,7 +5111,7 @@ NTSTATUS WINAPI NtSetInformationFile( HANDLE handle, IO_STATUS_BLOCK *io,
             name_str.Length = info->FileNameLength;
             name_str.MaximumLength = info->FileNameLength + sizeof(WCHAR);
             InitializeObjectAttributes( &attr, &name_str, OBJ_CASE_INSENSITIVE, info->RootDirectory, NULL );
-            status = get_nt_and_unix_names( &attr, &nt_name, &unix_name, FILE_OPEN_IF, TRUE );
+            status = get_target_nt_and_unix_names( &attr, &nt_name, &unix_name );
             if (status == STATUS_SUCCESS || status == STATUS_NO_SUCH_FILE)
             {
                 SERVER_START_REQ( set_fd_name_info )

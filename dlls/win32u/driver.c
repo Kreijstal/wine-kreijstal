@@ -770,10 +770,15 @@ static BOOL nodrv_CreateWindow( HWND hwnd )
 
     /* HWND_MESSAGE windows don't need a graphics driver */
     if (!parent || parent == get_user_thread_info()->msg_window) return TRUE;
-    if (warned++) return FALSE;
 
-    ERR_(winediag)( "Application tried to create a window, but no driver could be loaded.\n" );
-    if (driver_load_error[0]) ERR_(winediag)( "%s\n", debugstr_w(driver_load_error) );
+    if (!warned++)
+    {
+        ERR_(winediag)( "Application tried to create a window, but no driver could be loaded.\n" );
+        if (driver_load_error[0]) ERR_(winediag)( "%s\n", debugstr_w(driver_load_error) );
+    }
+    else WARN( "No driver loaded, failing creation of window %p.\n", hwnd );
+
+    RtlSetLastWin32Error( ERROR_NOT_ENOUGH_MEMORY );
     return FALSE;
 }
 

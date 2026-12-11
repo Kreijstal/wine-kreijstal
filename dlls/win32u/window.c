@@ -6213,7 +6213,15 @@ HWND WINAPI NtUserCreateWindowEx( DWORD ex_style, UNICODE_STRING *class_name,
 
     /* call the driver */
 
-    if (!user_driver->pCreateWindow( hwnd )) goto failed;
+    if (!user_driver->pCreateWindow( hwnd ))
+    {
+        /* don't let the window procedure overwrite the error while the window is destroyed */
+        DWORD error = RtlGetLastWin32Error();
+        destroy_window( hwnd );
+        set_thread_dpi_awareness_context( context );
+        RtlSetLastWin32Error( error );
+        return 0;
+    }
 
     NtUserNotifyWinEvent( EVENT_OBJECT_CREATE, hwnd, OBJID_WINDOW, 0 );
 

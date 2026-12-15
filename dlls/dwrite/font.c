@@ -4827,7 +4827,14 @@ HRESULT create_font_collection_from_set(IDWriteFactory7 *factory, IDWriteFontSet
     }
 
     if (set->is_system)
+    {
         fontcollection_add_replacements(collection);
+
+        /* WPF aborts if it cannot find Arial, its last resort font. */
+        if (collection_find_family(collection, L"Arial") == ~0u &&
+                !fontcollection_add_replacement(collection, L"Arial", L"Liberation Sans"))
+            fontcollection_add_replacement(collection, L"Arial", L"Tahoma");
+    }
 
     hr = IDWriteFontCollection3_QueryInterface(&collection->IDWriteFontCollection3_iface, riid, ret);
     IDWriteFontCollection3_Release(&collection->IDWriteFontCollection3_iface);

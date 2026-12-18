@@ -478,6 +478,11 @@ static void test_fontfamily (void)
     expect (FontFamilyNotFound, stat);
     if(stat == Ok) GdipDeleteFontFamily(family);
 
+    /* Microsoft Sans Serif is always available */
+    stat = GdipCreateFontFamilyFromName (L"Microsoft Sans Serif", NULL, &family);
+    expect (Ok, stat);
+    if (stat == Ok) GdipDeleteFontFamily(family);
+
     stat = GdipCreateFontFamilyFromName (L"Tahoma", NULL, &family);
     expect (Ok, stat);
 

@@ -747,6 +747,7 @@ GpStatus WINGDIPAPI GdipCreateFontFamilyFromName(GDIPCONST WCHAR *name,
     HDC hdc;
     LOGFONTW lf;
     GpStatus status;
+    BOOL installed = !collection;
 
     TRACE("%s, %p %p\n", debugstr_w(name), collection, family);
 
@@ -793,6 +794,13 @@ GpStatus WINGDIPAPI GdipCreateFontFamilyFromName(GDIPCONST WCHAR *name,
     }
 
     DeleteDC(hdc);
+
+    /* Microsoft Sans Serif is always installed on Windows, and applications use
+     * it without checking. Wine doesn't ship it, so fall back to Tahoma, like
+     * GdipGetGenericFontFamilySansSerif(). */
+    if (status == FontFamilyNotFound && installed && !wcsicmp(name, L"Microsoft Sans Serif"))
+        status = GdipCreateFontFamilyFromName(L"Tahoma", collection, family);
+
     return status;
 }
 

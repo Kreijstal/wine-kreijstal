@@ -1169,10 +1169,15 @@ void output_imports( DLLSPEC *spec )
 /* create a new asm temp file */
 static void new_output_as_file(void)
 {
-    char *name;
+    char *prefix, *name;
 
     if (output_file) fclose( output_file );
-    name = open_temp_output_file( ".s" );
+    /* the compiler driver writes objects to the current directory, named after the
+     * source file, so make the name unique across concurrent winebuild processes */
+    prefix = strmake( "%x-%s", (unsigned int)getpid(), get_basename_noext( output_file_name ));
+    name = make_temp_file( prefix, ".s" );
+    free( prefix );
+    if (!(output_file = fopen( name, "w" ))) fatal_error( "Unable to create output file '%s'\n", name );
     strarray_add( &as_files, name );
 }
 
